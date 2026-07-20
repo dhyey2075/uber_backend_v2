@@ -12,9 +12,9 @@ module.exports.createRide = async (req, res, next) => {
         return res.status(400).json({ errors: errors.array() });
     }
     const { pickup, destination, vehicleType } = req.body;
-    const user = req.user._id; // Get user from authenticated request
 
     try {
+        const user = req.user._id;
         const fare = await rideService.getFare(pickup, destination);
         if(!fare){
             return res.status(400).json({ message: 'Invalid pickup or destination address' });
@@ -61,7 +61,11 @@ module.exports.confirmRide = async (req, res, next) => {
     try{
         const { ride, captainId } = req.body;
         const user = await userModel.findById(ride.user);
-        const captain = await captainModel.findByIdAndUpdate(captainId, { status: 'busy' });
+        const captain = await captainModel.findByIdAndUpdate(
+            captainId,
+            { status: 'busy' },
+            { new: true }
+        );
 
         // Get ride with OTP included
         const rideAcc = await rideModel.findByIdAndUpdate(ride._id, { status: 'accepted', captain: captainId }).select('+otp');

@@ -57,6 +57,15 @@ module.exports.getCaptainProfile = async (req, res) => {
     return res.status(200).json(req.captain);
 }
 
+module.exports.getCaptainTodayStats = async (req, res) => {
+    try {
+        const stats = await captainService.getCaptainTodayStats(req.captain._id);
+        return res.status(200).json(stats);
+    } catch (error) {
+        return res.status(500).json({ message: error.message || 'Failed to fetch stats' });
+    }
+}
+
 module.exports.logoutCaptain = async (req, res) => {
     const token = req.cookies.token || req.headers.authorization.split(' ')[1];
     await blackListTokenModel.create({ token: token });

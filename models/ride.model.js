@@ -59,6 +59,12 @@ const rideSchema = new mongoose.Schema({
         select: false,
         required: true,
     },
-})
+
+    completedAt: {
+        type: Date,
+    },
+}, { timestamps: true })
+
+rideSchema.index({ captain: 1, status: 1, completedAt: -1 });
 
 module.exports = mongoose.model('ride', rideSchema);

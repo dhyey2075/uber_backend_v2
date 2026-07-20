@@ -22,6 +22,8 @@ router.post('/login', [
 
 router.get('/profile', captainMiddleware.authCaptain, captainController.getCaptainProfile);
 
+router.get('/stats/today', captainMiddleware.authCaptain, captainController.getCaptainTodayStats);
+
 router.get('/logout', captainMiddleware.authCaptain, captainController.logoutCaptain);
 
 module.exports = router;

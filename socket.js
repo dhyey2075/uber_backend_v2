@@ -94,11 +94,17 @@ function initializeSocket(server) {
             // Get user separately to avoid populate issues
             const user = await userModel.findById(rideDoc.user);
             
-            // Notify the user
+            // Notify the user with fresh captain data (includes live location)
             if (user && user.socketId) {
-                // Get ride with OTP included
                 const rideWithOtp = await rideModel.findById(ride._id).select('+otp');
-                io.to(user.socketId).emit('rideAcceptedToUser', { ride: rideWithOtp, captain });
+                const captainId = captain?._id || captain?.id || rideDoc.captain;
+                const captainDoc = captainId
+                    ? await captainModel.findById(captainId).select('fullname email vehicle location socketId status')
+                    : captain;
+                io.to(user.socketId).emit('rideAcceptedToUser', {
+                    ride: rideWithOtp,
+                    captain: captainDoc || captain,
+                });
             }
             
             // Notify all other captains that this ride is no longer available
@@ -122,25 +128,33 @@ function initializeSocket(server) {
         const { rideId, otp, socketId } = data;
         const ride = await rideModel.findById(rideId).select('+otp');
         console.log('OTP Verification:', { rideId, otp, socketId });
+
+        if (!ride) {
+            socket.emit('otp-verify-response', { message: 'Invalid OTP' });
+            return;
+        }
         
         if(otp == ride.otp){
-            const updatedRide = await rideModel.findByIdAndUpdate(rideId, { status: 'ongoing' });
-            // Notify both captain and user
+            const updatedRide = await rideModel.findByIdAndUpdate(rideId, { status: 'ongoing' }, { new: true });
             socket.emit('otp-verify-response', { message: 'OTP Verified', ride: updatedRide });
-            if (socketId) {
-                io.to(socketId).emit('otp-verify-response', { message: 'OTP Verified', ride: updatedRide });
-            }
-            // Also notify user via their socketId from ride
+
             const rideDoc = await rideModel.findById(rideId);
-            const user = await userModel.findById(rideDoc.user);
-            if (user && user.socketId) {
-                io.to(user.socketId).emit('otp-verify-response', { message: 'OTP Verified', ride: updatedRide });
+            const user = rideDoc ? await userModel.findById(rideDoc.user) : null;
+            const userSocketId = user?.socketId || socketId;
+
+            if (userSocketId) {
+                io.to(userSocketId).emit('otp-verify-response', { message: 'OTP Verified', ride: updatedRide });
             }
         }
         else{
             socket.emit('otp-verify-response', { message: 'Invalid OTP' });
             if (socketId) {
                 io.to(socketId).emit('otp-verify-response', { message: 'Invalid OTP' });
+            }
+            const rideDoc = await rideModel.findById(rideId);
+            const user = rideDoc ? await userModel.findById(rideDoc.user) : null;
+            if (user?.socketId) {
+                io.to(user.socketId).emit('otp-verify-response', { message: 'Invalid OTP' });
             }
         }
     });
@@ -152,11 +166,22 @@ function initializeSocket(server) {
     });
 
     socket.on('end-ride', async(data) => {
-        const { rideId, userSocketId, captainId } = data;
-        const updatedRide = await rideModel.findByIdAndUpdate(rideId, { status: 'completed' });
-        const updatedCaptain = await captainModel.findByIdAndUpdate(captainId, { status: 'active' });
-        console.log('End Ride', userSocketId);
-        io.to(userSocketId).emit('end-ride-to-user', { ride: updatedRide });
+        const { rideId, captainId } = data;
+        const updatedRide = await rideModel.findByIdAndUpdate(rideId, {
+            status: 'completed',
+            completedAt: new Date(),
+        });
+        await captainModel.findByIdAndUpdate(captainId, { status: 'active' });
+
+        const rideDoc = await rideModel.findById(rideId);
+        const user = rideDoc ? await userModel.findById(rideDoc.user) : null;
+        const userSocketId = user?.socketId || data.userSocketId;
+
+        console.log('End Ride', { userSocketId, rideId });
+
+        if (userSocketId) {
+            io.to(userSocketId).emit('end-ride-to-user', { ride: updatedRide });
+        }
     });
 
     socket.on('disconnect', () => {
