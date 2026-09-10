@@ -47,15 +47,15 @@ async function getFare(pickup, destination) {
     };
 
     const perKmRate = {
-        auto: 10,
-        car: 15,
-        motorcycle: 8
+        auto: 7,
+        car: 10,
+        motorcycle: 5
     };
 
     const perMinuteRate = {
-        auto: 2,
-        car: 3,
-        motorcycle: 1.5
+        auto: 1.5,
+        car: 2.5,
+        motorcycle: 1
     };
 
 
