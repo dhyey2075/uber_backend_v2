@@ -50,7 +50,9 @@ module.exports.loginCaptain = async (req, res) => {
     }
     const token = captain.generateAuthToken();
     res.cookie('token', token);
-    return res.status(200).json({ token, captain });
+    const captainData = captain.toObject();
+    delete captainData.password;
+    return res.status(200).json({ token, captain: captainData });
 }
 
 module.exports.getCaptainProfile = async (req, res) => {
